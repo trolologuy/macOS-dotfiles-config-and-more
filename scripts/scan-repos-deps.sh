@@ -8,17 +8,30 @@
 #
 # Only package names and versions are sent to osv.dev, not your code. No lockfile = nothing to check: commit lockfiles.
 # Fix: upgrade the package (npm: `osv-scanner fix -M package.json -L package-lock.json` suggests upgrades), then rescan.
+#
+# Exit code: 0 = nothing known, 1 = vulnerabilities, 2 = at least one folder could not be scanned.
 set -uo pipefail
 
 command -v osv-scanner >/dev/null || { echo "osv-scanner is missing: brew install osv-scanner" >&2; exit 2; }
 ROOTS=("$@")
 [[ ${#ROOTS[@]} -eq 0 ]] && ROOTS=("$HOME/Projects")
 
-rc=0
+vulnerable=0 errors=0 checked=0
 for root in "${ROOTS[@]}"; do
   echo "== $root"
   # --recursive walks into every project; .gitignore'd folders (node_modules, .venv, vendor) are skipped by default
-  osv-scanner scan source --recursive "$root" || rc=1
+  osv-scanner scan source --recursive "$root"
+  rc=$?
+  case $rc in
+    0) checked=$((checked + 1)) ;;
+    1) checked=$((checked + 1)); vulnerable=1 ;;
+    128) echo "No lockfiles found in $root: nothing to check." ;;
+    *) errors=$((errors + 1)); echo "osv-scanner failed on $root (exit code $rc)." >&2 ;;
+  esac
 done
-[[ $rc == 0 ]] && echo "No known vulnerabilities found." || echo "Vulnerabilities found (see above)."
-exit $rc
+echo
+if [[ $vulnerable == 1 ]]; then echo "Vulnerabilities found (see above)."
+elif [[ $checked -gt 0 ]]; then echo "No known vulnerabilities found in $checked of ${#ROOTS[@]} folder(s)."
+else echo "Nothing was checked."; fi
+if [[ $errors -gt 0 ]]; then echo "$errors folder(s) could not be scanned." >&2; exit 2; fi
+exit $vulnerable

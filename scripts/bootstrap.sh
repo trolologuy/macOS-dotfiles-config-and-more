@@ -63,13 +63,18 @@ if ! op item get git-identity --vault "$VAULT" >/dev/null 2>&1; then
 fi
 
 echo "==> 4/6 Keep existing unmanaged config as *.local"
-keep() { # $1 = live file, $2 = .local copy
-  if [ -f "$1" ] && ! grep -q "Managed by chezmoi" "$1" && [ ! -e "$2" ]; then
-    cp -p "$1" "$2"; echo "copied $1 → $2 (prune entries now managed by chezmoi)"
+keep() { # $1 = live file, $2 = .local copy, $3 = what to do with the copy
+  if [ ! -f "$1" ] || grep -q "Managed by chezmoi" "$1"; then return 0; fi
+  local copy="$2"
+  if [ -e "$copy" ]; then
+    if cmp -s "$1" "$copy"; then return 0; fi
+    copy="$2.$(date +%Y%m%d-%H%M%S)"  # never overwrite an earlier copy, never skip a different file
   fi
+  cp -p "$1" "$copy"; echo "copied $1 → $copy ($3)"
 }
-keep "$HOME/.ssh/config" "$HOME/.ssh/config.local"
-keep "$HOME/.gitconfig" "$HOME/.gitconfig.local"
+keep "$HOME/.ssh/config" "$HOME/.ssh/config.local" "prune entries now managed by chezmoi"
+keep "$HOME/.gitconfig" "$HOME/.gitconfig.local" "prune entries now managed by chezmoi"
+keep "$HOME/.zshrc" "$HOME/.zshrc.local" "a backup, not loaded; the managed file replaces ~/.zshrc"
 
 echo "==> 5/6 chezmoi init"
 chezmoi init --promptString "1Password vault holding the dotfiles items=$VAULT,1Password SSH Key item name for homelab hosts=$KEY"
@@ -77,6 +82,7 @@ chezmoi init --promptString "1Password vault holding the dotfiles items=$VAULT,1
 echo "==> 6/6 Review"
 chezmoi diff || true
 echo
+echo "Files in the diff are replaced. Copies were made only of ~/.ssh/config, ~/.gitconfig and ~/.zshrc."
 read -r -p "Apply these changes now? [y/N] " go
 if [[ "$go" =~ ^[Yy]$ ]]; then
   chezmoi apply -v

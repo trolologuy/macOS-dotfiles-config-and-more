@@ -7,6 +7,10 @@
 # Bypass once (you know it is a false positive): SKIP_GLOBAL_HOOKS=1 git commit ...  (or git commit --no-verify: skips all)
 set -uo pipefail
 
+# Git apps started from the Dock don't get the shell's PATH, so Homebrew's tools would be missing. Appended, so that
+# a PATH that is already set up (nvm, a virtualenv, ...) keeps its order.
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+
 hook=$(basename "$0")
 repo=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 gitdir=$(git rev-parse --git-common-dir 2>/dev/null)

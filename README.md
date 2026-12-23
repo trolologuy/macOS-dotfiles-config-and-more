@@ -34,6 +34,9 @@ The different files contained in the repository split by usage.
 * [hammerspoon-shortcuts.md](hammerspoon-shortcuts.md) - A beginner-friendly introduction for [hammerspoon](https://www.hammerspoon.org/)
 * [init.lua](.hammerspoon/init.lua) - My [hammerspoon](https://www.hammerspoon.org/) config file, with a lots of comments, I'm trying to make it as beginner friendly as possible.
 
+### Tests
+* [tests/run.sh](tests/run.sh) - Checks the scripts with stand-ins for `op`, `chezmoi`, `gitleaks`, ... (runs on macOS and Linux)
+
 ### Decisions
 * [decisions.md](decisions.md) - Why things are done the way they are
 

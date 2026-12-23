@@ -35,8 +35,13 @@ pref() { defaults read "$1" "$2" 2>/dev/null; }
 echo "macOS $(sw_vers -productVersion) on $(sysctl -n hw.model 2>/dev/null)"
 
 echo; echo "System integrity"
-if csrutil status 2>/dev/null | grep -q "enabled"; then pass "System Integrity Protection is on"
-else fail "System Integrity Protection is off" "Recovery mode > Terminal > csrutil enable (only off for kernel debugging)"; fi
+SIP_FIX="Recovery mode > Terminal > csrutil enable (only off for kernel debugging)"
+case "$(csrutil status 2>/dev/null)" in  # a custom configuration lists single protections as "enabled" too
+  *"Custom Configuration"*) warn "System Integrity Protection is only partly on (custom configuration)" "$SIP_FIX" ;;
+  *"status: enabled"*) pass "System Integrity Protection is on" ;;
+  *"status: disabled"*) fail "System Integrity Protection is off" "$SIP_FIX" ;;
+  *) warn "Could not read the System Integrity Protection status" "csrutil status" ;;
+esac
 
 if spctl --status 2>/dev/null | grep -q "assessments enabled"; then pass "Gatekeeper is on"
 else fail "Gatekeeper is off" "sudo spctl --global-enable"; fix "Turn Gatekeeper on" "sudo spctl --global-enable"; fi
@@ -105,10 +110,13 @@ for port in 22 445 548 5900 3283 3689 7000; do
   fi
 done
 [[ $any == 0 ]] && pass "No sharing service is listening"
-if [[ -f /etc/ssh/sshd_config ]] && listening 22; then
-  if sshd -T 2>/dev/null | grep -qi '^passwordauthentication yes'; then
+if listening 22; then
+  sshd_settings=$(sshd -T 2>/dev/null | tr '[:upper:]' '[:lower:]')  # needs root: it reads the host keys
+  if [[ "$sshd_settings" != *"passwordauthentication "* ]]; then
+    warn "Could not read whether SSH accepts passwords" "sudo sshd -T | grep -i passwordauthentication (should say no)"
+  elif [[ "$sshd_settings" == *"passwordauthentication yes"* ]]; then
     warn "SSH accepts passwords" "Use keys only: PasswordAuthentication no in /etc/ssh/sshd_config.d/"
-  fi
+  else pass "SSH PasswordAuthentication is off"; fi
 fi
 
 echo; echo "Persistence (what starts by itself)"
