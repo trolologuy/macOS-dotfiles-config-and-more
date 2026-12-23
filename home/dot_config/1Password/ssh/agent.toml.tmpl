@@ -1,6 +1,6 @@
 [[ssh-keys]]
-item = "homelab-ssh"
-vault = "dotfiles"
+item = {{ .sshKeyItem | quote }}
+vault = {{ .vault | quote }}
 
 [[ssh-keys]]
 item = "Default (id_ed25519)"
